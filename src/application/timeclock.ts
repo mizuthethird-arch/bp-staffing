@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { withTransaction, type DbPool, type Outbox } from '@barpraza/service-kit';
+import { createAudit, withTransaction, type DbPool, type Outbox } from '@barpraza/service-kit';
 import { checkCorrection, type Correction, type PunchMethod, type TimeEntry } from '../domain/time-entry.js';
 import {
   closeEntry,
@@ -34,6 +34,7 @@ const isDuplicate = (error: unknown) => (error as { code?: unknown }).code === '
 
 /** Clock-in, clock-out, corrections and listing of the working-time record. Each change writes its event in the same transaction. */
 export function createTimeclock({ pool, outbox, now }: TimeclockDeps) {
+  const audit = createAudit(outbox);
   return {
     /** Opens an entry for the person. Refuses a second open entry. */
     async clockIn(punch: Punch): Promise<Result> {
@@ -75,7 +76,7 @@ export function createTimeclock({ pool, outbox, now }: TimeclockDeps) {
     },
 
     /** Writes a corrected copy of an entry and marks the original superseded; the original times are never changed. */
-    correct(id: string, correction: Correction, editorId: string): Promise<Result> {
+    correct(id: string, correction: Correction, editor: { staffId: string; requestId: string }): Promise<Result> {
       const at = now();
       return withTransaction(pool, async (tx): Promise<Result> => {
         const original = await findEntry(tx, id);
@@ -89,13 +90,30 @@ export function createTimeclock({ pool, outbox, now }: TimeclockDeps) {
           clockInAt: check.clockInAt,
           clockOutAt: check.clockOutAt,
           method: 'owner',
-          editedBy: editorId,
+          editedBy: editor.staffId,
           editReason: correction.reason,
           correctsId: original.id,
           supersededAt: null,
         };
         await supersedeEntry(tx, original.id, at);
         await insertEntry(tx, entry, at);
+        await audit(tx, {
+          actor_kind: 'staff',
+          actor_id: editor.staffId,
+          action: 'timeclock.corrected',
+          entity: 'time_entry',
+          entity_id: entry.id,
+          data: {
+            corrects_id: original.id,
+            staff_id: original.staffId,
+            reason: correction.reason,
+            before_clock_in_at: original.clockInAt.toISOString(),
+            before_clock_out_at: original.clockOutAt?.toISOString() ?? '',
+            clock_in_at: entry.clockInAt.toISOString(),
+            clock_out_at: entry.clockOutAt?.toISOString() ?? '',
+          },
+          request_id: editor.requestId,
+        });
         return { ok: true, entry };
       });
     },

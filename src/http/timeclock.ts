@@ -79,11 +79,14 @@ export function registerTimeclock(app: Express, auth: Auth, timeclock: Timeclock
     const parsed = listQuery.safeParse(req.query);
     if (!parsed.success) throw new AppError('validation_error', 'Invalid filter');
     const staff = res.locals.staff as Staff;
+    const ownId = punchFrom(req, staffCookie, staff.userId).staffId;
+    const isManager = staff.permissions.includes('schedule.manage');
+    if (!isManager && parsed.data.staff_id !== undefined && parsed.data.staff_id !== ownId) {
+      throw new AppError('forbidden', 'Forbidden');
+    }
     const entries = await timeclock.list({
       ...madridMonth(parsed.data.month),
-      staffId: staff.permissions.includes('schedule.manage')
-        ? parsed.data.staff_id
-        : (parsed.data.staff_id ?? punchFrom(req, staffCookie, staff.userId).staffId),
+      staffId: isManager ? parsed.data.staff_id : ownId,
     });
     const { month, format } = parsed.data;
     if (format === 'json') {
@@ -110,9 +113,10 @@ export function registerTimeclock(app: Express, auth: Auth, timeclock: Timeclock
     const staff = res.locals.staff as Staff;
     const { clock_in_at: clockInAt, clock_out_at: clockOutAt, reason } = parsed.data;
     const correction = { reason, ...(clockInAt ? { clockInAt } : {}), ...(clockOutAt ? { clockOutAt } : {}) };
-    send(
-      res,
-      await timeclock.correct(String(req.params.id), correction, punchFrom(req, staffCookie, staff.userId).staffId),
-    );
+    const editor = {
+      staffId: punchFrom(req, staffCookie, staff.userId).staffId,
+      requestId: String(res.locals.requestId),
+    };
+    send(res, await timeclock.correct(String(req.params.id), correction, editor));
   });
 }

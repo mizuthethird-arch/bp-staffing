@@ -35,8 +35,9 @@ describe('permission matrix generated from staffing.yaml', () => {
     expect(await checkPermissionMatrix(h.app, 'staffing', h.jwks)).toEqual([]);
   });
 
-  it('registers no route the contract does not declare', () => {
-    expect(routesMissingFromContract(h.app, 'staffing')).toEqual([]);
+  it('registers no route the contract does not declare, besides the service-kit health routes that ops.yaml declares', () => {
+    const health = ['GET /healthz', 'GET /api/health-check', 'GET /readyz'];
+    expect(routesMissingFromContract(h.app, 'staffing').filter((route) => !health.includes(route))).toEqual([]);
   });
 });
 
