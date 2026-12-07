@@ -11,8 +11,14 @@ beforeAll(async () => {
 });
 afterAll(() => h.close());
 
-const clockIn = async (sub: string) => request(h.app).post('/api/v1/timeclock/clock-in').set('Cookie', await h.staffCookie(sub));
-const clockOut = async (sub: string) => request(h.app).post('/api/v1/timeclock/clock-out').set('Cookie', await h.staffCookie(sub));
+const clockIn = async (sub: string) =>
+  request(h.app)
+    .post('/api/v1/timeclock/clock-in')
+    .set('Cookie', await h.staffCookie(sub));
+const clockOut = async (sub: string) =>
+  request(h.app)
+    .post('/api/v1/timeclock/clock-out')
+    .set('Cookie', await h.staffCookie(sub));
 
 describe('POST /timeclock/clock-in', () => {
   it('opens an entry for the signed-in person at the current time', async () => {
@@ -36,7 +42,9 @@ describe('POST /timeclock/clock-in', () => {
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('already_clocked_in');
     expectMatchesOpenApi(res, 'staffing', 'postTimeclockClockIn');
-    const [rows] = await h.db.pool.query<RowDataPacket[]>('SELECT id FROM time_entries WHERE staff_id = ?', ['staff-double']);
+    const [rows] = await h.db.pool.query<RowDataPacket[]>('SELECT id FROM time_entries WHERE staff_id = ?', [
+      'staff-double',
+    ]);
     expect(rows).toHaveLength(1);
   });
 
@@ -44,7 +52,11 @@ describe('POST /timeclock/clock-in', () => {
     h.clock.now = new Date('2026-12-07T09:00:00.000Z');
     await clockIn('staff-event');
     const events = await outboxOf(h.db, 'timeclock.punched');
-    expect(events.map((event) => event.data)).toContainEqual({ staff_id: 'staff-event', kind: 'in', at: '2026-12-07T09:00:00.000Z' });
+    expect(events.map((event) => event.data)).toContainEqual({
+      staff_id: 'staff-event',
+      kind: 'in',
+      at: '2026-12-07T09:00:00.000Z',
+    });
   });
 });
 
@@ -62,7 +74,11 @@ describe('POST /timeclock/clock-out', () => {
       clock_out_at: '2026-12-07T16:30:00.000Z',
     });
     const events = await outboxOf(h.db, 'timeclock.punched');
-    expect(events.map((event) => event.data)).toContainEqual({ staff_id: 'staff-out', kind: 'out', at: '2026-12-07T16:30:00.000Z' });
+    expect(events.map((event) => event.data)).toContainEqual({
+      staff_id: 'staff-out',
+      kind: 'out',
+      at: '2026-12-07T16:30:00.000Z',
+    });
   });
 
   it('answers 409 not_clocked_in when there is no open entry', async () => {
@@ -134,5 +150,77 @@ describe('PATCH /timeclock/entries/{id}', () => {
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('not_found');
     expectMatchesOpenApi(res, 'staffing', 'patchTimeclockEntriesById');
+  });
+});
+
+describe('GET /timeclock/entries', () => {
+  it('lists the month of the caller, oldest first', async () => {
+    h.clock.now = new Date('2026-11-03T08:00:00.000Z');
+    await clockIn('staff-list');
+    h.clock.now = new Date('2026-11-03T14:00:00.000Z');
+    await clockOut('staff-list');
+    const res = await request(h.app)
+      .get('/api/v1/timeclock/entries?month=2026-11')
+      .set('Cookie', await h.staffCookie('staff-list'));
+    expect(res.status).toBe(200);
+    expectMatchesOpenApi(res, 'staffing', 'getTimeclockEntries');
+    expect(res.body.items).toEqual([
+      expect.objectContaining({ staff_id: 'staff-list', clock_out_at: '2026-11-03T14:00:00.000Z' }),
+    ]);
+  });
+
+  it.each([
+    ['no month', ''],
+    ['a bad month', '?month=2026-13'],
+    ['an unknown filter', '?month=2026-11&x=1'],
+    ['an unknown format', '?month=2026-11&format=xls'],
+  ])('answers 400 validation_error for %s', async (_name, query) => {
+    const res = await request(h.app)
+      .get(`/api/v1/timeclock/entries${query}`)
+      .set('Cookie', await h.staffCookie('staff-list'));
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('validation_error');
+    expectMatchesOpenApi(res, 'staffing', 'getTimeclockEntries');
+  });
+});
+
+describe('PATCH /timeclock/entries/{id} validation', () => {
+  it.each([
+    ['no reason', { clock_in_at: '2026-12-07T07:00:00.000Z' }],
+    ['a blank reason', { clock_in_at: '2026-12-07T07:00:00.000Z', reason: '   ' }],
+    ['a reason longer than 500', { clock_in_at: '2026-12-07T07:00:00.000Z', reason: 'x'.repeat(501) }],
+    ['no time', { reason: 'Sin horas' }],
+    ['a time that is not a date', { clock_in_at: 'ayer', reason: 'Mal formato' }],
+    ['an unknown field', { clock_in_at: '2026-12-07T07:00:00.000Z', reason: 'Campo extra', staff_id: 'x' }],
+    ['a clock-out before the clock-in', { clock_out_at: '2026-12-07T06:00:00.000Z', reason: 'Salida antes de entrar' }],
+    ['a time in the future', { clock_out_at: '2026-12-31T06:00:00.000Z', reason: 'Futuro' }],
+  ])('answers 400 validation_error for %s and leaves the entry as it was', async (_name, body) => {
+    h.clock.now = new Date('2026-12-07T08:00:00.000Z');
+    const opened = await clockIn(`staff-v-${_name.length}-${Object.keys(body).length}`);
+    h.clock.now = new Date('2026-12-07T12:00:00.000Z');
+    const res = await request(h.app)
+      .patch(`/api/v1/timeclock/entries/${String(opened.body.id)}`)
+      .set('Cookie', await h.ownerCookie())
+      .send(body);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('validation_error');
+    expectMatchesOpenApi(res, 'staffing', 'patchTimeclockEntriesById');
+    const [rows] = await h.db.pool.query<RowDataPacket[]>('SELECT superseded_at FROM time_entries WHERE id = ?', [
+      opened.body.id,
+    ]);
+    expect(rows[0]?.['superseded_at']).toBeNull();
+  });
+});
+
+describe('GET /timeclock/entries for the owner', () => {
+  it('lists everyone, or one person with staff_id', async () => {
+    const owner = await h.ownerCookie();
+    const all = await request(h.app).get('/api/v1/timeclock/entries?month=2026-12').set('Cookie', owner);
+    expect(new Set(all.body.items.map((item: { staff_id: string }) => item.staff_id)).size).toBeGreaterThan(1);
+    const one = await request(h.app)
+      .get('/api/v1/timeclock/entries?month=2026-12&staff_id=staff-fix')
+      .set('Cookie', owner);
+    expect(one.body.items.map((item: { staff_id: string }) => item.staff_id)).toEqual(['staff-fix', 'staff-fix']);
+    expectMatchesOpenApi(one, 'staffing', 'getTimeclockEntries');
   });
 });

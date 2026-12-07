@@ -1,5 +1,12 @@
 import { createAuth, createLogger, type Broker } from '@barpraza/service-kit';
-import { BAR_PRAZA_VENUE_ID, startMysql, startTestJwks, type MysqlHandle, type TestDatabase, type TestJwks } from '@barpraza/testing';
+import {
+  BAR_PRAZA_VENUE_ID,
+  startMysql,
+  startTestJwks,
+  type MysqlHandle,
+  type TestDatabase,
+  type TestJwks,
+} from '@barpraza/testing';
 import type { RowDataPacket } from 'mysql2';
 import { buildApp } from '../src/app.js';
 
@@ -30,6 +37,7 @@ export async function startHarness(): Promise<Harness> {
     broker,
     auth,
     venueId: BAR_PRAZA_VENUE_ID,
+    staffCookie: 'bp_staff',
     now: () => clock.now,
   });
   return {
@@ -38,7 +46,8 @@ export async function startHarness(): Promise<Harness> {
     jwks,
     app,
     clock,
-    staffCookie: async (sub) => `bp_staff=${await jwks.signStaffToken({ role: 'floor', perms: ['timeclock.self'], sub })}`,
+    staffCookie: async (sub) =>
+      `bp_staff=${await jwks.signStaffToken({ role: 'floor', perms: ['timeclock.self'], sub })}`,
     ownerCookie: async () =>
       `bp_staff=${await jwks.signStaffToken({ role: 'owner', perms: ['timeclock.self', 'schedule.manage'], sub: 'owner-1' })}`,
     close: async () => {
@@ -51,6 +60,14 @@ export async function startHarness(): Promise<Harness> {
 
 /** The outbox rows of one event type, oldest first, as their envelope. */
 export async function outboxOf(db: TestDatabase, type: string): Promise<{ data: Record<string, unknown> }[]> {
-  const [rows] = await db.pool.query<RowDataPacket[]>('SELECT payload FROM outbox WHERE type = ? ORDER BY occurred_at, id', [type]);
-  return rows.map((row) => (typeof row['payload'] === 'string' ? JSON.parse(row['payload']) : row['payload']) as { data: Record<string, unknown> });
+  const [rows] = await db.pool.query<RowDataPacket[]>(
+    'SELECT payload FROM outbox WHERE type = ? ORDER BY occurred_at, id',
+    [type],
+  );
+  return rows.map(
+    (row) =>
+      (typeof row['payload'] === 'string' ? JSON.parse(row['payload']) : row['payload']) as {
+        data: Record<string, unknown>;
+      },
+  );
 }

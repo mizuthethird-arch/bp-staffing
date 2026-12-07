@@ -48,9 +48,27 @@ describe('migrations', () => {
     expect(rows.map((row) => String(row['Field']))).toEqual(['key', 'scope', 'request_hash', 'response', 'expires_at']);
   });
 
+  it('gives time_entries the working-time record columns and one open entry per person', async () => {
+    const [rows] = await db.pool.query<RowDataPacket[]>('SHOW COLUMNS FROM time_entries');
+    expect(rows.map((row) => String(row['Field']))).toEqual([
+      'id',
+      'staff_id',
+      'clock_in_at',
+      'clock_out_at',
+      'device_id',
+      'method',
+      'edited_by',
+      'edit_reason',
+      'corrects_id',
+      'superseded_at',
+      'created_at',
+      'open_staff_id',
+    ]);
+  });
+
   it('gives the same schema after up, down and up', async () => {
     const first = await schema();
-    await migrateDown(db.pool, 2, 'migrations');
+    await migrateDown(db.pool, 3, 'migrations');
     expect(await schema()).toEqual([]);
     await runMigrations(db.pool, 'migrations');
     expect(await schema()).toEqual(first);
