@@ -2,7 +2,10 @@ import { AppError, type createAuth } from '@barpraza/service-kit';
 import type { Express, Response } from 'express';
 import { z } from 'zod';
 import type { Result, Timeclock } from '../application/timeclock.js';
+import { toCsv } from '../domain/csv.js';
 import { madridMonth } from '../domain/madrid-time.js';
+import { textPdf } from '../domain/pdf.js';
+import { RECORD_HEADER, recordRow } from '../domain/record.js';
 import type { TimeEntry } from '../domain/time-entry.js';
 import { punchFrom } from './session.js';
 
@@ -82,7 +85,23 @@ export function registerTimeclock(app: Express, auth: Auth, timeclock: Timeclock
         ? parsed.data.staff_id
         : (parsed.data.staff_id ?? punchFrom(req, staffCookie, staff.userId).staffId),
     });
-    res.json({ items: entries.map(toJson) });
+    const { month, format } = parsed.data;
+    if (format === 'json') {
+      res.json({ items: entries.map(toJson) });
+      return;
+    }
+    res.setHeader('Content-Disposition', `attachment; filename="registro-jornada-${month}.${format}"`);
+    if (format === 'csv') {
+      res.type('text/csv; charset=utf-8').send(toCsv([RECORD_HEADER, ...entries.map(recordRow)]));
+      return;
+    }
+    const lines = [
+      `Registro de jornada ${month}`,
+      '',
+      RECORD_HEADER.join(' | '),
+      ...entries.map((e) => recordRow(e).join(' | ')),
+    ];
+    res.type('application/pdf').send(textPdf(lines));
   });
 
   app.patch('/api/v1/timeclock/entries/:id', auth.requireStaff('schedule.manage'), async (req, res) => {

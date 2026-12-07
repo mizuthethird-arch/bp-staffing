@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { madridClock, madridMonth } from '../src/domain/madrid-time.js';
+import { recordRow } from '../src/domain/record.js';
 import { checkCorrection, type TimeEntry } from '../src/domain/time-entry.js';
 
 describe('madridMonth', () => {
@@ -62,5 +63,23 @@ describe('checkCorrection', () => {
     expect(
       checkCorrection(original, { clockOutAt: new Date('2026-12-08T08:00:00.000Z'), reason: 'mal' }, now),
     ).toMatchObject({ ok: false });
+  });
+});
+
+describe('recordRow', () => {
+  it('leaves the clock-out and the hours empty for an open entry', () => {
+    const row = recordRow({
+      id: 'e1',
+      staffId: 's1',
+      clockInAt: new Date('2026-12-07T08:00:00.000Z'),
+      clockOutAt: null,
+      deviceId: 'd1',
+      method: 'pin',
+      editedBy: null,
+      editReason: null,
+      correctsId: null,
+      supersededAt: null,
+    });
+    expect(row).toEqual(['s1', '2026-12-07', '2026-12-07 09:00', '', '', 'pin', 'original', '', '', '']);
   });
 });

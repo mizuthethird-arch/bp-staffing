@@ -37,7 +37,7 @@ describe('GET /timeclock/entries?format=csv', () => {
     expect(res.headers['content-disposition']).toBe('attachment; filename="registro-jornada-2026-10.csv"');
     expect(res.text.split('\r\n')).toEqual([
       'Empleado,Fecha,Entrada,Salida,Horas,Método,Estado,Corregido por,Motivo,Corrige a',
-      `ana,2026-10-05,2026-10-05 08:45,2026-10-05 17:30,"8,75",owner,corregido,owner-1,"\'=HYPERLINK(""x"") olvidó fichar",${originalId}`,
+      `ana,2026-10-05,2026-10-05 08:45,2026-10-05 17:30,"8,75",owner,corregido,owner-1,"'=HYPERLINK(""x"") olvidó fichar",${originalId}`,
       'ana,2026-10-05,2026-10-05 09:00,2026-10-05 17:30,"8,50",app,sustituido,,,',
       'luis,2026-10-06,2026-10-06 18:00,2026-10-06 22:15,"4,25",app,original,,,',
       '',

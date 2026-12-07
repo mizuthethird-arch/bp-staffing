@@ -1,0 +1,46 @@
+import { madridClock } from './madrid-time.js';
+import type { TimeEntry } from './time-entry.js';
+
+export const RECORD_HEADER = [
+  'Empleado',
+  'Fecha',
+  'Entrada',
+  'Salida',
+  'Horas',
+  'Método',
+  'Estado',
+  'Corregido por',
+  'Motivo',
+  'Corrige a',
+];
+
+function stamp(at: Date): string {
+  const clock = madridClock(at);
+  return `${clock.date} ${clock.time}`;
+}
+
+function hours(entry: TimeEntry): string {
+  if (!entry.clockOutAt) return '';
+  return ((entry.clockOutAt.getTime() - entry.clockInAt.getTime()) / 3_600_000).toFixed(2).replace('.', ',');
+}
+
+function status(entry: TimeEntry): string {
+  if (entry.supersededAt) return 'sustituido';
+  return entry.correctsId ? 'corregido' : 'original';
+}
+
+/** One line of the working-time record for an inspection: Madrid times, hours with a decimal comma and the correction history. */
+export function recordRow(entry: TimeEntry): string[] {
+  return [
+    entry.staffId,
+    madridClock(entry.clockInAt).date,
+    stamp(entry.clockInAt),
+    entry.clockOutAt ? stamp(entry.clockOutAt) : '',
+    hours(entry),
+    entry.method,
+    status(entry),
+    entry.editedBy ?? '',
+    entry.editReason ?? '',
+    entry.correctsId ?? '',
+  ];
+}
