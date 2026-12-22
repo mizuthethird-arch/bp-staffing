@@ -67,19 +67,35 @@ describe('checkCorrection', () => {
 });
 
 describe('recordRow', () => {
+  const entry: TimeEntry = {
+    id: 'e1',
+    staffId: 's1',
+    clockInAt: new Date('2026-12-07T08:00:00.000Z'),
+    clockOutAt: null,
+    deviceId: 'd1',
+    method: 'pin',
+    editedBy: null,
+    editReason: null,
+    correctsId: null,
+    supersededAt: null,
+  };
+
   it('leaves the clock-out and the hours empty for an open entry', () => {
-    const row = recordRow({
-      id: 'e1',
-      staffId: 's1',
-      clockInAt: new Date('2026-12-07T08:00:00.000Z'),
-      clockOutAt: null,
-      deviceId: 'd1',
-      method: 'pin',
-      editedBy: null,
-      editReason: null,
-      correctsId: null,
-      supersededAt: null,
-    });
+    const row = recordRow(entry, new Map());
     expect(row).toEqual(['s1', '2026-12-07', '2026-12-07 09:00', '', '', 'pin', 'original', '', '', '']);
+  });
+
+  it('names the person and the editor, or gives the id of someone without a name', () => {
+    const corrected: TimeEntry = { ...entry, method: 'owner', editedBy: 'o1', editReason: 'olvido', correctsId: 'e0' };
+    const names = new Map([
+      ['s1', 'Ana Núñez'],
+      ['o1', 'Olga Vega'],
+    ]);
+    const named = recordRow(corrected, names);
+    expect(named[0]).toBe('Ana Núñez');
+    expect(named[7]).toBe('Olga Vega');
+    const unnamed = recordRow(corrected, new Map());
+    expect(unnamed[0]).toBe('s1');
+    expect(unnamed[7]).toBe('o1');
   });
 });

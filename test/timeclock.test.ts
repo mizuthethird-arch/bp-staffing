@@ -2,7 +2,7 @@ import { expectMatchesOpenApi } from '@barpraza/testing';
 import type { RowDataPacket } from 'mysql2';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { outboxOf, startHarness, type Harness } from './helpers.js';
+import { csrf, outboxOf, PIN, startHarness, type Harness } from './helpers.js';
 
 let h: Harness;
 
@@ -14,11 +14,15 @@ afterAll(() => h.close());
 const clockIn = async (sub: string) =>
   request(h.app)
     .post('/api/v1/timeclock/clock-in')
-    .set('Cookie', await h.staffCookie(sub));
+    .set('Cookie', await h.staffCookie(sub))
+    .use(csrf)
+    .send({ pin: PIN });
 const clockOut = async (sub: string) =>
   request(h.app)
     .post('/api/v1/timeclock/clock-out')
-    .set('Cookie', await h.staffCookie(sub));
+    .set('Cookie', await h.staffCookie(sub))
+    .use(csrf)
+    .send({ pin: PIN });
 
 describe('POST /timeclock/clock-in', () => {
   it('opens an entry for the signed-in person at the current time', async () => {
@@ -28,9 +32,10 @@ describe('POST /timeclock/clock-in', () => {
     expectMatchesOpenApi(res, 'staffing', 'postTimeclockClockIn');
     expect(res.body).toMatchObject({
       staff_id: 'staff-in',
+      staff_name: 'staff-in',
       clock_in_at: '2026-12-07T08:00:00.000Z',
       clock_out_at: null,
-      method: 'app',
+      method: 'pin',
       corrects_id: null,
       superseded: false,
     });
@@ -107,6 +112,7 @@ describe('PATCH /timeclock/entries/{id}', () => {
     const res = await request(h.app)
       .patch(`/api/v1/timeclock/entries/${id}`)
       .set('Cookie', await h.ownerCookie())
+      .use(csrf)
       .send({ clock_in_at: '2026-12-07T07:45:00.000Z', reason: 'Llegó antes, olvidó fichar' });
     expect(res.status).toBe(200);
     expectMatchesOpenApi(res, 'staffing', 'patchTimeclockEntriesById');
@@ -116,6 +122,7 @@ describe('PATCH /timeclock/entries/{id}', () => {
       clock_out_at: '2026-12-07T15:00:00.000Z',
       corrects_id: id,
       edited_by: 'owner-1',
+      edited_by_name: 'Olga Vega',
       edit_reason: 'Llegó antes, olvidó fichar',
       superseded: false,
     });
@@ -136,8 +143,8 @@ describe('PATCH /timeclock/entries/{id}', () => {
     const id = String(opened.body.id);
     const owner = await h.ownerCookie();
     const body = { clock_in_at: '2026-12-07T07:00:00.000Z', reason: 'Hora real de entrada' };
-    await request(h.app).patch(`/api/v1/timeclock/entries/${id}`).set('Cookie', owner).send(body);
-    const res = await request(h.app).patch(`/api/v1/timeclock/entries/${id}`).set('Cookie', owner).send(body);
+    await request(h.app).patch(`/api/v1/timeclock/entries/${id}`).set('Cookie', owner).use(csrf).send(body);
+    const res = await request(h.app).patch(`/api/v1/timeclock/entries/${id}`).set('Cookie', owner).use(csrf).send(body);
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('entry_superseded');
   });
@@ -146,6 +153,7 @@ describe('PATCH /timeclock/entries/{id}', () => {
     const res = await request(h.app)
       .patch('/api/v1/timeclock/entries/00000000-0000-4000-8000-000000000000')
       .set('Cookie', await h.ownerCookie())
+      .use(csrf)
       .send({ clock_in_at: '2026-12-07T07:00:00.000Z', reason: 'No existe' });
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('not_found');
@@ -201,6 +209,7 @@ describe('PATCH /timeclock/entries/{id} validation', () => {
     const res = await request(h.app)
       .patch(`/api/v1/timeclock/entries/${String(opened.body.id)}`)
       .set('Cookie', await h.ownerCookie())
+      .use(csrf)
       .send(body);
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('validation_error');

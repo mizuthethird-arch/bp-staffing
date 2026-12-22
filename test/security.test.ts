@@ -1,7 +1,7 @@
 import { checkPermissionMatrix, permissionCases, routesMissingFromContract } from '@barpraza/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { outboxOf, startHarness, type Harness } from './helpers.js';
+import { csrf, outboxOf, PIN, startHarness, type Harness } from './helpers.js';
 
 let h: Harness;
 let entryId = '';
@@ -11,12 +11,16 @@ beforeAll(async () => {
   h.clock.now = new Date('2026-09-10T07:00:00.000Z');
   const opened = await request(h.app)
     .post('/api/v1/timeclock/clock-in')
-    .set('Cookie', await h.staffCookie('marta'));
+    .set('Cookie', await h.staffCookie('marta'))
+    .use(csrf)
+    .send({ pin: PIN });
   entryId = String(opened.body.id);
   h.clock.now = new Date('2026-09-10T15:00:00.000Z');
   await request(h.app)
     .post('/api/v1/timeclock/clock-out')
-    .set('Cookie', await h.staffCookie('marta'));
+    .set('Cookie', await h.staffCookie('marta'))
+    .use(csrf)
+    .send({ pin: PIN });
 });
 afterAll(() => h.close());
 
@@ -63,14 +67,17 @@ describe('who sees the entries', () => {
       .get('/api/v1/timeclock/entries?month=2026-09&format=csv')
       .set('Cookie', await h.staffCookie('pablo'));
     expect(res.text).not.toContain('marta');
+    expect(res.text).not.toContain('Marta Ríos');
   });
 
   it('refuses a correction from staff without schedule.manage', async () => {
     const res = await request(h.app)
       .patch(`/api/v1/timeclock/entries/${entryId}`)
       .set('Cookie', await h.staffCookie('marta'))
+      .use(csrf)
       .send({ clock_out_at: '2026-09-10T16:00:00.000Z', reason: 'Me quedé más' });
     expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('forbidden');
   });
 });
 
@@ -80,6 +87,7 @@ describe('audit of corrections', () => {
     const res = await request(h.app)
       .patch(`/api/v1/timeclock/entries/${entryId}`)
       .set('Cookie', await h.ownerCookie())
+      .use(csrf)
       .send({ clock_out_at: '2026-09-10T16:00:00.000Z', reason: 'Cerró caja tarde' });
     expect(res.status).toBe(200);
     const audits = await outboxOf(h.db, 'audit.entry');
@@ -110,6 +118,7 @@ describe('audit of corrections', () => {
     await request(h.app)
       .patch(`/api/v1/timeclock/entries/${entryId}`)
       .set('Cookie', await h.ownerCookie())
+      .use(csrf)
       .send({ clock_out_at: '2026-09-10T17:00:00.000Z', reason: 'Otra vez' });
     expect(await outboxOf(h.db, 'audit.entry')).toHaveLength(before);
   });
