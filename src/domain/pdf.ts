@@ -1,4 +1,5 @@
 const LINES_PER_PAGE = 50;
+const CHARS_PER_LINE = 110;
 const BACKSLASH = String.fromCharCode(92);
 
 function escapeText(line: string): string {
@@ -9,13 +10,27 @@ function escapeText(line: string): string {
     .replaceAll(')', `${BACKSLASH})`);
 }
 
+/** Cuts a line at spaces so each part fits the page; a word longer than the page is cut inside. */
+function wrap(line: string): string[] {
+  const parts: string[] = [];
+  let rest = line;
+  while (rest.length > CHARS_PER_LINE) {
+    const space = rest.lastIndexOf(' ', CHARS_PER_LINE);
+    const end = space > 0 ? space : CHARS_PER_LINE;
+    parts.push(rest.slice(0, end));
+    rest = rest.slice(end).trimStart();
+  }
+  return [...parts, rest];
+}
+
 function pageStream(lines: string[]): string {
   const body = lines.map((line) => `(${escapeText(line)}) Tj T*`).join('\n');
   return `BT /F1 8 Tf 10 TL 30 810 Td\n${body}\nET`;
 }
 
-/** A plain A4 PDF of text lines in Helvetica, 50 lines a page. Characters outside Latin-1 become '?'. */
-export function textPdf(lines: string[]): Buffer {
+/** A plain A4 PDF of text lines in Helvetica, 50 lines a page, long lines wrapped. Characters outside Latin-1 become '?'. */
+export function textPdf(text: string[]): Buffer {
+  const lines = text.flatMap(wrap);
   const pages: string[][] = [];
   for (let i = 0; i < Math.max(lines.length, 1); i += LINES_PER_PAGE) pages.push(lines.slice(i, i + LINES_PER_PAGE));
   const objects = [

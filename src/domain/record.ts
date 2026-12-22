@@ -1,6 +1,9 @@
 import { madridClock } from './madrid-time.js';
 import type { TimeEntry } from './time-entry.js';
 
+/** Names of the staff by id. */
+export type Names = ReadonlyMap<string, string>;
+
 export const RECORD_HEADER = [
   'Empleado',
   'Fecha',
@@ -30,16 +33,16 @@ function status(entry: TimeEntry): string {
 }
 
 /** One line of the working-time record for an inspection: Madrid times, hours with a decimal comma and the correction history. */
-export function recordRow(entry: TimeEntry): string[] {
+export function recordRow(entry: TimeEntry, names: Names): string[] {
   return [
-    entry.staffId,
+    names.get(entry.staffId) ?? entry.staffId,
     madridClock(entry.clockInAt).date,
     stamp(entry.clockInAt),
     entry.clockOutAt ? stamp(entry.clockOutAt) : '',
     hours(entry),
     entry.method,
     status(entry),
-    entry.editedBy ?? '',
+    entry.editedBy ? (names.get(entry.editedBy) ?? entry.editedBy) : '',
     entry.editReason ?? '',
     entry.correctsId ?? '',
   ];

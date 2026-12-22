@@ -10,7 +10,9 @@ import {
 import type { Express } from 'express';
 import type { Logger } from 'pino';
 import { createTimeclock } from './application/timeclock.js';
+import type { CsrfOptions } from './http/csrf.js';
 import { registerTimeclock } from './http/timeclock.js';
+import type { IdentityClient } from './infrastructure/identity-client.js';
 
 export interface AppDeps {
   serviceName: string;
@@ -18,6 +20,8 @@ export interface AppDeps {
   logger: Logger;
   broker: Broker;
   auth: ReturnType<typeof createAuth>;
+  identity: IdentityClient;
+  csrf: CsrfOptions;
   venueId: string;
   /** Name of the staff access cookie. */
   staffCookie: string;
@@ -34,7 +38,7 @@ export function buildApp(deps: AppDeps): Express {
     ping: () => pingDb(deps.pool),
     pingBroker: () => pingBroker(deps.broker),
     routes: (app) => {
-      registerTimeclock(app, deps.auth, timeclock, deps.staffCookie);
+      registerTimeclock(app, { ...deps, timeclock });
     },
   });
 }
