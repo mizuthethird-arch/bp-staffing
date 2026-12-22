@@ -1,15 +1,44 @@
-import { createService, pingBroker, pingDb, type Broker, type DbPool } from '@barpraza/service-kit';
+import {
+  createOutbox,
+  createService,
+  pingBroker,
+  pingDb,
+  type Broker,
+  type createAuth,
+  type DbPool,
+} from '@barpraza/service-kit';
 import type { Express } from 'express';
 import type { Logger } from 'pino';
-import { registerRoutes } from './http/routes.js';
+import { createTimeclock } from './application/timeclock.js';
+import type { CsrfOptions } from './http/csrf.js';
+import { registerTimeclock } from './http/timeclock.js';
+import type { IdentityClient } from './infrastructure/identity-client.js';
 
-/** Builds the Express app of the service: health routes from service-kit (/readyz checks MySQL and RabbitMQ) plus the service routes. */
-export function buildApp(serviceName: string, pool: DbPool, logger: Logger, broker: Broker): Express {
+export interface AppDeps {
+  serviceName: string;
+  pool: DbPool;
+  logger: Logger;
+  broker: Broker;
+  auth: ReturnType<typeof createAuth>;
+  identity: IdentityClient;
+  csrf: CsrfOptions;
+  venueId: string;
+  /** Name of the staff access cookie. */
+  staffCookie: string;
+  now: () => Date;
+}
+
+/** Builds the Express app of bp-staffing: health routes from service-kit (/readyz checks MySQL and RabbitMQ) and the time clock. */
+export function buildApp(deps: AppDeps): Express {
+  const outbox = createOutbox({ producer: 'staffing', venueId: deps.venueId });
+  const timeclock = createTimeclock({ pool: deps.pool, outbox, now: deps.now });
   return createService({
-    serviceName,
-    logger,
-    ping: () => pingDb(pool),
-    pingBroker: () => pingBroker(broker),
-    routes: registerRoutes(pool),
+    serviceName: deps.serviceName,
+    logger: deps.logger,
+    ping: () => pingDb(deps.pool),
+    pingBroker: () => pingBroker(deps.broker),
+    routes: (app) => {
+      registerTimeclock(app, { ...deps, timeclock });
+    },
   });
 }
