@@ -38,6 +38,7 @@ const app = buildApp({
   broker,
   venueId: config.VENUE_ID,
   staffCookie: config.STAFF_COOKIE,
+  panelUrl: config.PANEL_URL,
   now: () => new Date(),
   auth,
   identity: createIdentityClient({ identityUrl: config.IDENTITY_URL, getServiceToken: auth.getServiceToken }),

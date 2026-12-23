@@ -12,6 +12,7 @@ export function loadStaffingConfig(source: EnvSource = process.env) {
       JWKS_URL: z.url(),
       JWT_ISSUER: z.string().min(1),
       STAFF_COOKIE: z.string().min(1).default('__Host-bp_s_at'),
+      PANEL_URL: z.url().default('https://bp.localhost'),
       CSRF_COOKIE: z.string().min(1).default('__Host-bp_csrf'),
       CSRF_ALLOWED_ORIGINS: z
         .string()

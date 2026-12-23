@@ -17,8 +17,9 @@ export function madridClock(at: Date): { date: string; time: string } {
   };
 }
 
-function madridMidnight(year: number, month: number): Date {
-  const guess = new Date(Date.UTC(year, month - 1, 1));
+/** The instant a calendar day (YYYY-MM-DD) starts in Europe/Madrid. */
+export function madridDay(date: string): Date {
+  const guess = new Date(`${date}T00:00:00Z`);
   const local = madridClock(guess);
   const shown = Date.UTC(
     Number(local.date.slice(0, 4)),
@@ -35,7 +36,20 @@ export function madridMonth(month: string): { from: Date; to: Date } {
   const year = Number(month.slice(0, 4));
   const index = Number(month.slice(5, 7));
   return {
-    from: madridMidnight(year, index),
-    to: index === 12 ? madridMidnight(year + 1, 1) : madridMidnight(year, index + 1),
+    from: madridDay(`${month}-01`),
+    to: madridDay(new Date(Date.UTC(year, index, 1)).toISOString().slice(0, 10)),
   };
+}
+
+export function addDays(date: string, days: number): string {
+  const day = new Date(`${date}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+}
+
+/** Every day from the first to the last, both included, up to a limit. Empty when the last is before the first. */
+export function daysBetween(first: string, last: string, limit = 366): string[] {
+  const days: string[] = [];
+  for (let day = first; day <= last && days.length < limit; day = addDays(day, 1)) days.push(day);
+  return days;
 }
