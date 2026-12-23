@@ -7,6 +7,7 @@ const claimsSchema = z.object({
   amr: z.string().optional(),
   dev: z.string().max(36).optional(),
   stf: z.string().min(1).max(36).optional(),
+  name: z.string().min(1).max(120).optional(),
 });
 
 function claimsOf(req: Request, cookieName: string): z.infer<typeof claimsSchema> {
@@ -16,6 +17,13 @@ function claimsOf(req: Request, cookieName: string): z.infer<typeof claimsSchema
   } catch {
     return {};
   }
+}
+
+/** The staff member behind the token requireStaff already verified: the stf claim, or the subject when absent. */
+export function staffFrom(req: Request, cookieName: string, userId: string): { staffId: string; name: string } {
+  const claims = claimsOf(req, cookieName);
+  const staffId = claims.stf ?? userId;
+  return { staffId, name: claims.name ?? staffId };
 }
 
 /**

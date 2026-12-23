@@ -25,13 +25,22 @@ beforeAll(async () => {
 afterAll(() => h.close());
 
 describe('permission matrix generated from staffing.yaml', () => {
-  it('covers the four time clock routes', () => {
+  it('covers the time clock, the rota and the tips', () => {
     const routes = new Set(permissionCases('staffing').map((c) => `${c.method} ${c.url}`));
     expect([...routes].sort()).toEqual([
+      'GET /api/v1/me/rota',
+      'GET /api/v1/me/tips',
+      'GET /api/v1/rota',
       'GET /api/v1/timeclock/entries',
+      'GET /api/v1/tips/pools',
       'PATCH /api/v1/timeclock/entries/x',
+      'PATCH /api/v1/tips/pools/x',
+      'POST /api/v1/me/rota/calendar',
       'POST /api/v1/timeclock/clock-in',
       'POST /api/v1/timeclock/clock-out',
+      'POST /api/v1/tips/pools',
+      'POST /api/v1/tips/pools/x/close',
+      'PUT /api/v1/rota',
     ]);
   });
 

@@ -7,10 +7,11 @@ import { madridMonth } from '../domain/madrid-time.js';
 import { textPdf } from '../domain/pdf.js';
 import { RECORD_HEADER, recordRow, type Names } from '../domain/record.js';
 import type { TimeEntry } from '../domain/time-entry.js';
-import { IdentityUnavailable, type IdentityClient, type StaffPerson } from '../infrastructure/identity-client.js';
+import type { IdentityClient } from '../infrastructure/identity-client.js';
 import { refuse } from './body.js';
 import { requireCsrf, type CsrfOptions } from './csrf.js';
 import { punchFrom } from './session.js';
+import { namesOf, withIdentity } from './with-identity.js';
 
 type Staff = { userId: string; permissions: string[] };
 
@@ -24,7 +25,6 @@ export interface TimeclockRoutesDeps {
 }
 
 const MANAGE = 'schedule.manage';
-const RETRY_AFTER_SECONDS = '5';
 
 const instant = z.iso.datetime({ offset: true }).transform((value) => new Date(value));
 const reason = z.string().trim().min(3).max(500);
@@ -55,8 +55,6 @@ const STATUS: Record<Exclude<Result, { ok: true }>['code'], number> = {
   validation_error: 400,
 };
 
-const namesOf = (people: StaffPerson[]): Names => new Map(people.map(({ id, name }) => [id, name]));
-
 /** The API shape of an entry. */
 export function toJson(entry: TimeEntry, names: Names) {
   return {
@@ -78,19 +76,6 @@ export function toJson(entry: TimeEntry, names: Names) {
 function send(res: Response, result: Result, names: Names, okStatus = 200): void {
   if (result.ok) res.status(okStatus).json(toJson(result.entry, names));
   else refuse(res, STATUS[result.code], result.code, result.message);
-}
-
-/** Runs a handler and answers 503 when identity cannot be asked. */
-function withIdentity(handler: (req: Request, res: Response) => Promise<void>) {
-  return async (req: Request, res: Response): Promise<void> => {
-    try {
-      await handler(req, res);
-    } catch (error) {
-      if (!(error instanceof IdentityUnavailable)) throw error;
-      res.setHeader('Retry-After', RETRY_AFTER_SECONDS);
-      refuse(res, 503, 'identity_unavailable', 'Try again in a moment');
-    }
-  };
 }
 
 /** The /timeclock routes. A punch needs timeclock.self and the own PIN, or schedule.manage and a reason for somebody else. */

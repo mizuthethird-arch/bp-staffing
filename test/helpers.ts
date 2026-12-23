@@ -114,6 +114,7 @@ export async function startHarness(): Promise<Harness> {
     csrf: csrfOptions,
     venueId: BAR_PRAZA_VENUE_ID,
     staffCookie: 'bp_staff',
+    panelUrl: ORIGIN,
     now: () => clock.now,
   });
   const cookies = (claims: Record<string, unknown>) =>
