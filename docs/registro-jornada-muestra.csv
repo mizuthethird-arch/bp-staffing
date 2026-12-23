@@ -1,0 +1,7 @@
+Empleado,Fecha,Entrada,Salida,Horas,Método,Estado,Corregido por,Motivo,Corrige a
+Iago Pena,2026-12-22,2026-12-22 12:00,2026-12-22 16:00,"4,00",owner,corregido,Carmen Souto,Muestra para la gestoría,00795d51-2714-44c9-9844-1bf8d36c3050
+Iago Pena,2026-12-22,2026-12-22 19:30,2026-12-22 23:45,"4,25",owner,corregido,Carmen Souto,Muestra para la gestoría,9465931d-1772-418d-bf46-93877d6eaeea
+Iago Pena,2026-12-23,2026-12-23 17:57,,,owner,sustituido,Carmen Souto,Muestra para la gestoría,
+Iago Pena,2026-12-23,2026-12-23 17:57,2026-12-23 17:57,"0,00",owner,sustituido,Carmen Souto,Muestra para la gestoría,4f12c1cf-50bd-41b1-9d81-4b988452e804
+Iago Pena,2026-12-23,2026-12-23 17:57,,,owner,sustituido,Carmen Souto,Muestra para la gestoría,
+Iago Pena,2026-12-23,2026-12-23 17:57,2026-12-23 17:57,"0,00",owner,sustituido,Carmen Souto,Muestra para la gestoría,3cad9532-2187-4699-8e71-07183c1500ff
