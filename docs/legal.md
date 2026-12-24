@@ -2,7 +2,7 @@
 
 Qué pide la ley, cómo lo cumple la aplicación y qué falta por confirmar. Preparado el 23 de diciembre de 2026 y actualizado el 25 con el total del mes.
 
-**La gestoría todavía no lo ha revisado.** Este documento no es asesoramiento legal.
+**La gestoría todavía no lo ha revisado.** La parte 1 usa respuestas de ejemplo, marcadas como DEMO al final. Este documento no es asesoramiento legal.
 
 ## Lo que pide la ley y cómo se cumple
 
@@ -61,4 +61,15 @@ El Gobierno prepara un real decreto para que el registro sea digital y la Inspec
 
 ## Respuesta de la gestoría
 
-Pendiente. Aquí se anotan la fecha, quién responde y lo que pide cambiar.
+**DEMO, pendiente de confirmar.** Nadie de la gestoría ha respondido. La parte 1 funciona con estas respuestas de ejemplo:
+
+| Pregunta | Respuesta de ejemplo                                                 |
+| -------- | -------------------------------------------------------------------- |
+| 1        | Vale el formato actual, sin DNI ni CIF                               |
+| 2        | Basta con la línea del total de cada persona que trae la exportación |
+| 3        | No hay personas a tiempo parcial ni horas extraordinarias            |
+| 4        | Vale registrar una pausa como salida y entrada                       |
+| 5        | El convenio no pide nada más                                         |
+| 6        | El bar guarda la prueba de que cada persona recibió su resumen       |
+
+Si la respuesta 3 cambia, hay que separar las horas en la aplicación. Aquí se anotan la fecha, quién responde y lo que pide cambiar.
