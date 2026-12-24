@@ -1,6 +1,8 @@
 import { expectMatchesOpenApi } from '@barpraza/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { totalRows } from '../src/domain/record.js';
+import type { TimeEntry } from '../src/domain/time-entry.js';
 import { IdentityUnavailable } from '../src/infrastructure/identity-client.js';
 import { csrf, outboxOf, PIN, startHarness, type Harness } from './helpers.js';
 
@@ -236,5 +238,123 @@ describe('a long reason in the PDF', () => {
     const res = await list('month=2026-12&format=pdf', await h.ownerCookie());
     expect(res.status).toBe(200);
     expect(pdfText(res.body)).toContain(reason.replaceAll(' ', ''));
+  });
+});
+
+describe('totalRows', () => {
+  const NAMES = new Map([
+    ['ana', 'Ana Núñez'],
+    ['luis', 'Luis Gil'],
+  ]);
+
+  const entry = (
+    staffId: string,
+    clockIn: string,
+    clockOut: string | null,
+    more: Partial<TimeEntry> = {},
+  ): TimeEntry => ({
+    id: `${staffId}-${clockIn}`,
+    staffId,
+    clockInAt: new Date(clockIn),
+    clockOutAt: clockOut === null ? null : new Date(clockOut),
+    deviceId: null,
+    method: 'pin',
+    editedBy: null,
+    editReason: null,
+    correctsId: null,
+    supersededAt: null,
+    ...more,
+  });
+
+  const total = (name: string, hours: string, note = '') => [
+    name,
+    'Total 2026-10',
+    '',
+    '',
+    hours,
+    '',
+    'total',
+    '',
+    note,
+    '',
+  ];
+
+  it('is empty without entries', () => {
+    expect(totalRows([], NAMES, '2026-10')).toEqual([]);
+  });
+
+  it('gives one line per person with the sum of their hours', () => {
+    const entries = [
+      entry('luis', '2026-10-05T08:00:00.000Z', '2026-10-05T12:15:00.000Z'),
+      entry('ana', '2026-10-05T09:00:00.000Z', '2026-10-05T17:30:00.000Z'),
+      entry('ana', '2026-10-06T09:00:00.000Z', '2026-10-06T13:00:00.000Z'),
+    ];
+    expect(totalRows(entries, NAMES, '2026-10')).toEqual([total('Ana Núñez', '12,50'), total('Luis Gil', '4,25')]);
+  });
+
+  it('adds the exact times and rounds only the sum', () => {
+    const entries = [
+      entry('ana', '2026-10-05T08:00:00.000Z', '2026-10-05T08:20:00.000Z'),
+      entry('ana', '2026-10-06T08:00:00.000Z', '2026-10-06T08:20:00.000Z'),
+      entry('ana', '2026-10-07T08:00:00.000Z', '2026-10-07T08:20:00.000Z'),
+    ];
+    expect(totalRows(entries, NAMES, '2026-10')).toEqual([total('Ana Núñez', '1,00')]);
+  });
+
+  it('leaves out superseded entries, closed or open', () => {
+    const supersededAt = new Date('2026-10-07T09:00:00.000Z');
+    const entries = [
+      entry('ana', '2026-10-05T07:00:00.000Z', '2026-10-05T15:30:00.000Z', { supersededAt }),
+      entry('ana', '2026-10-05T06:45:00.000Z', '2026-10-05T15:30:00.000Z'),
+      entry('ana', '2026-10-06T07:00:00.000Z', null, { supersededAt }),
+    ];
+    expect(totalRows(entries, NAMES, '2026-10')).toEqual([total('Ana Núñez', '8,75')]);
+  });
+
+  it('gives 0,00 to a person whose listed entries are all superseded', () => {
+    const superseded = entry('ana', '2026-10-05T07:00:00.000Z', '2026-10-05T15:00:00.000Z', {
+      supersededAt: new Date('2026-10-07T09:00:00.000Z'),
+    });
+    expect(totalRows([superseded], NAMES, '2026-10')).toEqual([total('Ana Núñez', '0,00')]);
+  });
+
+  it('counts the open entries in the note and not in the hours', () => {
+    const entries = [
+      entry('ana', '2026-10-05T08:00:00.000Z', '2026-10-05T10:00:00.000Z'),
+      entry('ana', '2026-10-06T08:00:00.000Z', null),
+      entry('luis', '2026-10-06T08:00:00.000Z', null),
+      entry('luis', '2026-10-07T08:00:00.000Z', null),
+    ];
+    expect(totalRows(entries, NAMES, '2026-10')).toEqual([
+      total('Ana Núñez', '2,00', '1 registro sin salida'),
+      total('Luis Gil', '0,00', '2 registros sin salida'),
+    ]);
+  });
+
+  it('orders by name in Spanish and keeps people with the same name apart, by id', () => {
+    const names = new Map([
+      ['p1', 'Oscar'],
+      ['p2', 'Ñoño'],
+      ['p3', 'Nuria'],
+      ['p4', 'Bea'],
+      ['p6', 'Álvaro'],
+      ['p5', 'Álvaro'],
+    ]);
+    const entries = [...names.keys()].map((id, i) =>
+      entry(id, '2026-10-05T08:00:00.000Z', `2026-10-05T${String(10 + i)}:00:00.000Z`),
+    );
+    expect(totalRows(entries, names, '2026-10')).toEqual([
+      total('Álvaro', '7,00'),
+      total('Álvaro', '6,00'),
+      total('Bea', '5,00'),
+      total('Nuria', '4,00'),
+      total('Ñoño', '3,00'),
+      total('Oscar', '2,00'),
+    ]);
+  });
+
+  it('gives the id of a person without a name', () => {
+    const entries = [entry('s1', '2026-10-05T08:00:00.000Z', '2026-10-05T09:00:00.000Z')];
+    expect(totalRows(entries, NAMES, '2026-10')).toEqual([total('s1', '1,00')]);
   });
 });

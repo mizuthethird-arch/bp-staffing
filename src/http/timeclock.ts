@@ -5,7 +5,7 @@ import type { Edit, Punch, Result, Timeclock } from '../application/timeclock.js
 import { toCsv } from '../domain/csv.js';
 import { madridMonth } from '../domain/madrid-time.js';
 import { textPdf } from '../domain/pdf.js';
-import { RECORD_HEADER, recordRow, type Names } from '../domain/record.js';
+import { RECORD_HEADER, recordRow, totalRows, type Names } from '../domain/record.js';
 import type { TimeEntry } from '../domain/time-entry.js';
 import type { IdentityClient } from '../infrastructure/identity-client.js';
 import { refuse } from './body.js';
@@ -163,7 +163,11 @@ export function registerTimeclock(app: Express, deps: TimeclockRoutesDeps): void
         });
         return;
       }
-      const rows = [RECORD_HEADER, ...entries.map((entry) => recordRow(entry, names))];
+      const rows = [
+        RECORD_HEADER,
+        ...entries.map((entry) => recordRow(entry, names)),
+        ...totalRows(entries, names, month),
+      ];
       res.setHeader('Content-Disposition', `attachment; filename="registro-jornada-${month}.${format}"`);
       if (format === 'csv') {
         res.type('text/csv; charset=utf-8').send(toCsv(rows));
