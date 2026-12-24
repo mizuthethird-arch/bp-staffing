@@ -12,7 +12,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
 endobj
 5 0 obj
-<< /Length 1184 >>
+<< /Length 1251 >>
 stream
 BT /F1 8 Tf 10 TL 30 810 Td
 (Registro de jornada 2026-12) Tj T*
@@ -30,6 +30,7 @@ BT /F1 8 Tf 10 TL 30 810 Td
 (| ) Tj T*
 (Iago Pena | 2026-12-23 | 2026-12-23 17:57 | 2026-12-23 17:57 | 0,00 | owner | sustituido | Carmen Souto |) Tj T*
 (Muestra para la gestoría | 3cad9532-2187-4699-8e71-07183c1500ff) Tj T*
+(Iago Pena | Total 2026-12 |  |  | 8,25 |  | total |  |  | ) Tj T*
 ET
 endstream
 endobj
@@ -44,5 +45,5 @@ xref
 trailer
 << /Size 6 /Root 1 0 R >>
 startxref
-1574
+1641
 %%EOF
