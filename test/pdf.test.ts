@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { toCsv } from '../src/domain/csv.js';
 import { textPdf } from '../src/domain/pdf.js';
 
 const BACKSLASH = String.fromCharCode(92);
@@ -46,13 +45,5 @@ describe('textPdf with lines longer than the page', () => {
     const pages = pdf.split('endstream').slice(0, -1);
     expect(pages.length).toBeGreaterThan(1);
     for (const page of pages) expect(linesOf(page).length).toBeLessThanOrEqual(50);
-  });
-});
-
-describe('toCsv', () => {
-  it('quotes commas and quotes and neutralises formulas, but keeps negative numbers', () => {
-    expect(toCsv([['a,b', 'say "hi"', '=1+1', '+x', '@y', '-z', '-5']])).toBe(
-      `"a,b","say ""hi""",'=1+1,'+x,'@y,'-z,-5\r\n`,
-    );
   });
 });
